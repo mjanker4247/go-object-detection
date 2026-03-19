@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"image"
-	"log"
 
 	tf "github.com/wamuir/graft/tensorflow"
 	"github.com/wamuir/graft/tensorflow/op"
@@ -315,7 +314,7 @@ func (tml *TensorflowMachineLearning) PredictObjectBoxes(input *tf.Tensor) (prob
 		nil,
 	)
 	if err != nil {
-		log.Fatalf("error running session: %v", err)
+		return nil, nil, nil, fmt.Errorf("error running session: %v", err)
 	}
 
 	boxes = output[0].Value().([][][]float32)[0]

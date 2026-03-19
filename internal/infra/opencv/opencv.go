@@ -1,6 +1,7 @@
 package opencv
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,6 +12,7 @@ import (
 
 type ImageProcessorInterface interface {
 	CaptureStreamVideo(input interface{}, runDetectionCallback func(currentFrame gocv.Mat)) error
+	CaptureStreamVideoWithContext(ctx context.Context, input interface{}, frameCallback func(frame gocv.Mat)) error
 	EncodeImageToBMP(currentFrame gocv.Mat) (output *gocv.NativeByteBuffer, err error)
 	DrawRectangle(currentImage gocv.Mat, coordinates image.Rectangle)
 	DrawText(currentImage gocv.Mat, text string, coordinates image.Point)
@@ -28,10 +30,13 @@ func (oip *OpenCVImageProcessor) CaptureStreamVideo(input interface{}, runDetect
 	if err != nil {
 		return fmt.Errorf("unable to open video capture: %v", err)
 	}
+	defer videoStream.Release()
 
 	frame := gocv.NewMat()
+	defer frame.Close()
 
 	window := gocv.NewWindow("Golang Object Detection")
+	defer window.Close()
 
 	if ok := videoStream.Read(&frame); !ok {
 		return fmt.Errorf("unable to capture image from camera")
@@ -48,6 +53,44 @@ func (oip *OpenCVImageProcessor) CaptureStreamVideo(input interface{}, runDetect
 
 		window.IMShow(frame)
 		window.WaitKey(1)
+	}
+}
+
+// CaptureStreamVideoWithContext captures frames and invokes frameCallback for each one.
+// Returns when ctx is cancelled or a read error occurs.
+func (oip *OpenCVImageProcessor) CaptureStreamVideoWithContext(
+	ctx context.Context,
+	input interface{},
+	frameCallback func(frame gocv.Mat),
+) error {
+	videoStream, err := gocv.OpenVideoCapture(input)
+	if err != nil {
+		return fmt.Errorf("unable to open video capture: %v", err)
+	}
+	defer videoStream.Release()
+
+	frame := gocv.NewMat()
+	defer frame.Close()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		default:
+		}
+
+		if ok := videoStream.Read(&frame); !ok {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("unable to read frame from capture device")
+		}
+
+		if frame.Empty() {
+			continue
+		}
+
+		frameCallback(frame)
 	}
 }
 

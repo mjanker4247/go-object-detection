@@ -58,9 +58,11 @@ func main() {
 
 	for index, camera := range getCameras() {
 		wg.Add(1)
-		defer wg.Done()
 
-		go worker(index+1, camera, openCV, runDetectionUseCase)
+		go func() {
+			defer wg.Done()
+			worker(index+1, camera, openCV, runDetectionUseCase)
+		}()
 	}
 
 	wg.Wait()
