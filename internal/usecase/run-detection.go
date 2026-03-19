@@ -27,20 +27,23 @@ func NewRunDetectionUseCase(tf tensorflow.MachineLearningInterface, openCV openc
 func (rduc *RunDetectionUseCase) Execute(frame gocv.Mat) {
 	bmpImageEncode, err := rduc.OpenCV.EncodeImageToBMP(frame)
 	if err != nil {
-		log.Fatalf("error encoding frame: %v", err)
+		log.Printf("error encoding frame: %v", err)
+		return
 	}
 	defer bmpImageEncode.Close()
 
 	// Make a tensor and an Image from the frame bytes
 	tensor, _, err := rduc.Tf.MakeTensorFromImage(bmpImageEncode.GetBytes())
 	if err != nil {
-		log.Fatalf("error making input tensor: %v", err)
+		log.Printf("error making input tensor: %v", err)
+		return
 	}
 
 	// Run inference on the newly made input tensor
 	probabilities, classes, boxes, err := rduc.Tf.PredictObjectBoxes(tensor)
 	if err != nil {
-		log.Fatalf("error making prediction: %v", err)
+		log.Printf("error making prediction: %v", err)
+		return
 	}
 
 	// Only get the probabilities that have a percentage >= 0.5
@@ -60,16 +63,9 @@ func (rduc *RunDetectionUseCase) Execute(frame gocv.Mat) {
 			x2 := int(boxCoordinateX2 * imageWidth)
 			y2 := int(boxCoordinateY2 * imageHeight)
 
-			probabilityOutput := fmt.Sprintf(
-				"OBJECT DETECTED: %s | COORDINATES: x1 %v - x2 %v - y1 %v - y2 %v",
-				getNameOfDetectedObject(probability, probabilities, classes),
-				x1,
-				x2,
-				y1,
-				y2,
-			)
+			label := getNameOfDetectedObject(probability, probabilities, classes)
 
-			fmt.Println(probabilityOutput)
+			fmt.Printf("OBJECT DETECTED: %s | COORDINATES: x1 %v - x2 %v - y1 %v - y2 %v\n", label, x1, x2, y1, y2)
 
 			// Draw a box around the objects
 			rduc.OpenCV.DrawRectangle(frame, image.Rect(x1, y1, x2, y2))
@@ -77,7 +73,7 @@ func (rduc *RunDetectionUseCase) Execute(frame gocv.Mat) {
 			// Draw a text around the objects
 			rduc.OpenCV.DrawText(
 				frame,
-				getNameOfDetectedObject(probability, probabilities, classes),
+				label,
 				image.Point{X: x1 + 10, Y: y1 - 20},
 			)
 		}
