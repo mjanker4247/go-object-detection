@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__vexp__run_pipeline",
+      "mcp__vexp__index_status",
+      "mcp__vexp__get_session_context"
+    ]
+  }
+}

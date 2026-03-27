@@ -1,0 +1,120 @@
+version: '3'
+
+vars:
+  # OpenCV version suffix — must match your installed OpenCV (gocv v0.32.x → OpenCV 4.7.x)
+  OPENCV_VERSION: '470'
+  # Windows (MSYS2/MinGW64) paths — override via env vars or a local Taskfile.local.yml
+  MSYS2_ROOT: 'C:\msys64\mingw64'
+  # TensorFlow C library root (download from https://www.tensorflow.org/install/lang_c)
+  TF_ROOT: 'C:\libtensorflow'
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  tidy:
+    desc: Sync Go module dependencies
+    cmds:
+      - go mod tidy
+
+  # ── Internal helper ────────────────────────────────────────────────────────
+  _bin_dir:
+    internal: true
+    cmds:
+      - cmd: if not exist bin mkdir bin
+        platforms: [windows]
+      - cmd: mkdir -p bin
+        platforms: [linux, darwin]
+
+  # ── Linux / macOS builds (rely on pkg-config for OpenCV + TF) ─────────────
+  build:
+    desc: Build the GUI app for the current platform (Linux/macOS)
+    deps: [_bin_dir]
+    env:
+      CGO_ENABLED: '1'
+    cmds:
+      - go build -o bin/object-detection-gui{{exeExt}} ./cmd/gui
+
+  build:cli:
+    desc: Build the CLI app for the current platform (Linux/macOS)
+    deps: [_bin_dir]
+    env:
+      CGO_ENABLED: '1'
+    cmds:
+      - go build -o bin/object-detection{{exeExt}} ./cmd/main.go
+
+  # ── Windows builds (MSYS2 + libtensorflow required) ───────────────────────
+  build:windows:
+    desc: Build the GUI app for Windows (requires MSYS2 + libtensorflow — see README)
+    deps: [_bin_dir]
+    env:
+      CGO_ENABLED: '1'
+      CGO_CFLAGS: >-
+        -I{{.MSYS2_ROOT}}\include\opencv4
+        -I{{.TF_ROOT}}\include
+      CGO_LDFLAGS: >-
+        -L{{.MSYS2_ROOT}}\lib
+        -lopencv_core{{.OPENCV_VERSION}}
+        -lopencv_calib3d{{.OPENCV_VERSION}}
+        -lopencv_features2d{{.OPENCV_VERSION}}
+        -lopencv_flann{{.OPENCV_VERSION}}
+        -lopencv_highgui{{.OPENCV_VERSION}}
+        -lopencv_imgcodecs{{.OPENCV_VERSION}}
+        -lopencv_imgproc{{.OPENCV_VERSION}}
+        -lopencv_ml{{.OPENCV_VERSION}}
+        -lopencv_objdetect{{.OPENCV_VERSION}}
+        -lopencv_photo{{.OPENCV_VERSION}}
+        -lopencv_stitching{{.OPENCV_VERSION}}
+        -lopencv_video{{.OPENCV_VERSION}}
+        -lopencv_videoio{{.OPENCV_VERSION}}
+        -lopencv_dnn{{.OPENCV_VERSION}}
+        -L{{.TF_ROOT}}\lib
+        -ltensorflow
+    cmds:
+      - go build -o bin/object-detection-gui.exe ./cmd/gui
+
+  build:windows:cli:
+    desc: Build the CLI app for Windows (requires MSYS2 + libtensorflow — see README)
+    deps: [_bin_dir]
+    env:
+      CGO_ENABLED: '1'
+      CGO_CFLAGS: >-
+        -I{{.MSYS2_ROOT}}\include\opencv4
+        -I{{.TF_ROOT}}\include
+      CGO_LDFLAGS: >-
+        -L{{.MSYS2_ROOT}}\lib
+        -lopencv_core{{.OPENCV_VERSION}}
+        -lopencv_calib3d{{.OPENCV_VERSION}}
+        -lopencv_features2d{{.OPENCV_VERSION}}
+        -lopencv_flann{{.OPENCV_VERSION}}
+        -lopencv_highgui{{.OPENCV_VERSION}}
+        -lopencv_imgcodecs{{.OPENCV_VERSION}}
+        -lopencv_imgproc{{.OPENCV_VERSION}}
+        -lopencv_ml{{.OPENCV_VERSION}}
+        -lopencv_objdetect{{.OPENCV_VERSION}}
+        -lopencv_photo{{.OPENCV_VERSION}}
+        -lopencv_stitching{{.OPENCV_VERSION}}
+        -lopencv_video{{.OPENCV_VERSION}}
+        -lopencv_videoio{{.OPENCV_VERSION}}
+        -lopencv_dnn{{.OPENCV_VERSION}}
+        -L{{.TF_ROOT}}\lib
+        -ltensorflow
+    cmds:
+      - go build -o bin/object-detection.exe ./cmd/main.go
+
+  # ── Run ───────────────────────────────────────────────────────────────────
+  run:
+    desc: Run the GUI application
+    env:
+      CGO_ENABLED: '1'
+    cmds:
+      - go run ./cmd/gui
+
+  run:cli:
+    desc: Run the CLI application
+    env:
+      CGO_ENABLED: '1'
+    cmds:
+      - go run ./cmd/main.go

@@ -20,7 +20,6 @@ Tensorflow was used with a pre-trained model called COCO SSD, to perform the det
 - [x] Model COCO SSD
 - [x] Concurrency using Goroutines
 - [x] Workers
-- [x] Docker + Docker Compose
 
 ---
 
@@ -30,13 +29,10 @@ https://user-images.githubusercontent.com/22561893/232327621-d48de6ee-3f16-446b-
 
 ## Environment
 
-The entire environment of this application is running on Docker, but there are some important points to be raised, the window that opens via Docker showing the detection preview can only be viewed if you use Linux.
+The application runs natively in Go and requires OpenCV and TensorFlow C libraries installed on the host.
 
-The **"DISPLAY"** environment variable present in [docker-compose.yaml](./docker-compose.yaml), is used to inform the Linux operating system about the X display server (X11) being used to display graphical applications. Since other operating systems do not use the X11 display server, this environment variable is not applicable for them.
-
-Volume **"/tmp/.X11-unix"** is used to mount the X11 display server socket in the Docker container, allowing graphical applications to be displayed on the host screen.
-
-Therefore, if you don't use Linux and want to have the window showing the detection preview, I recommend not using Docker in this case, and installing the Tensorflow and OpenCV dependencies that are necessary in the project on your main system, you can use [docker-compose.yaml](./docker-compose.yaml) as the basis for installing these dependencies.
+- **Linux/macOS:** Install OpenCV (with pkg-config) and the [TensorFlow C library](https://www.tensorflow.org/install/lang_c). See the [gocv install guide](https://github.com/hybridgroup/gocv#installation).
+- **Windows:** Install [MSYS2](https://www.msys2.org/) and run `pacman -S mingw-w64-x86_64-opencv` inside MSYS2. Download the TensorFlow C library and extract to `C:\libtensorflow`. Build using `task build:windows` (see [Taskfile.yml](./Taskfile.yml)).
 
 ---
 
@@ -61,125 +57,40 @@ func getCameras() (cameras []entity.VideoStream) {
 }
 ```
 
-### Handle detection preview
-
-If you do not use Linux on your host system, or you have not chosen to install Tensorflow and OpenCV dependencies on your system without using Docker, you should comment out or remove the lines below in the [opencv.go](./internal/infra/opencv/opencv.go) as they are responsible for opening a window with the detection preview:
-
-```diff
-// Start capturing video frames by Device ID, video file, RTSP/URL, or GStreamer pipeline
-func (oip *OpenCVImageProcessor) CaptureStreamVideo(input interface{}, runDetectionCallback func(currentFrame gocv.Mat)) error {
-	videoStream, err := gocv.OpenVideoCapture(input)
-	if err != nil {
-		return fmt.Errorf("unable to open video capture: %v", err)
-	}
-
-	frame := gocv.NewMat()
-
--	window := gocv.NewWindow("Golang Object Detection")
-
-	if ok := videoStream.Read(&frame); !ok {
-		return fmt.Errorf("unable to capture image from camera")
-	}
-
-	for {
-		videoStream.Read(&frame)
-
-		if frame.Empty() {
-			continue
-		}
-
-		runDetectionCallback(frame)
-
--		window.IMShow(frame)
--		window.WaitKey(1)
-	}
-}
-```
-
-### Handle Webcam device
-
-If you don't have Webcam built-in or connected to your system, you should comment out or remove the lines below in the [docker-compose.yaml](./docker-compose.yaml) file:
-
-```diff
-version: '3'
-
-services:
-  goapp:
-    container_name: "go_object_detection"
-    build:
-      context: .
-    environment:
-      - DISPLAY=${DISPLAY}
--    devices:
--      - "/dev/video0:/dev/video0"
-    volumes:
-      - ".:/go/app"
-      - "/tmp/.X11-unix:/tmp/.X11-unix"
-    network_mode: host
-```
-
-If you don't use Linux on your host system, you should comment out or remove the lines below in the [docker-compose.yaml](./docker-compose.yaml) file:
-
-```diff
-version: '3'
-
-services:
-  goapp:
-    container_name: "go_object_detection"
-    build:
-      context: .
--    environment:
--      - DISPLAY=${DISPLAY}
-    devices:
-      - "/dev/video0:/dev/video0"
-    volumes:
-      - ".:/go/app"
--      - "/tmp/.X11-unix:/tmp/.X11-unix"
--    network_mode: host
-```
-
 ## Run app
-
-Start container:
-
-> This process may take a few minutes, as it will be necessary to compile some dependencies in C++
-
-```sh
-$ docker-compose up -d
-```
-
-Access application container:
-
-```sh
-$ docker exec -it go_object_detection /bin/bash
-```
 
 Install dependencies:
 
 ```sh
 $ go mod tidy
+# or
+$ task tidy
 ```
 
-Configure sharing the detection preview window with your host system, this step is only necessary if you use Linux on the host system and are running the application through a container.
-
-Run on host system:
+Run the GUI app:
 
 ```sh
-# Copy entire line
-$ xauth list
+$ task run
+# or
+$ go run ./cmd/gui
 ```
 
-Run in container:
+Run the CLI app:
 
 ```sh
-# Run this command
-$ xauth
-# Type "add" and then paste that line you copied when running "xauth list", and then press "Control + D" to save
-$ add entire-line-copied-from-system-host
+$ task run:cli
+# or
+$ go run ./cmd/main.go
 ```
 
-Run app:
+Build binaries:
 
 ```sh
-$ go run cmd/main.go
+# Linux / macOS
+$ task build          # GUI → bin/object-detection-gui
+$ task build:cli      # CLI → bin/object-detection
+
+# Windows
+$ task build:windows      # GUI → bin/object-detection-gui.exe
+$ task build:windows:cli  # CLI → bin/object-detection.exe
 ```
